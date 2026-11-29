@@ -1,4 +1,4 @@
-# 🕒 Osis.Tempo
+# 🕒 Tempo
 
 **개인의 하루 일정을 계획하고 관리하는 Java/Spring Boot 기반 웹 스케줄 관리 서비스입니다.**
 
@@ -10,7 +10,7 @@ PC와 모바일에서 동일한 일정을 관리하고, 하루의 흐름과 생�
 
 | 항목 | 내용 |
 |---|---|
-| 프로젝트명 | OSIS.TEMPO |
+| 프로젝트명 | Tempo |
 | 개발 언어 | Java · TypeScript |
 | 개발 환경 | Spring Boot · React |
 | 데이터베이스 | PostgreSQL |
@@ -33,7 +33,7 @@ PC와 모바일에서 동일한 일정을 관리하고, 하루의 흐름과 생�
 ## 🧩 3. 프로젝트 구성
 
 ```text
-OSIS.TEMPO/
+Tempo/
 ├── frontend/          # React + TypeScript
 ├── backend/           # Java + Spring Boot
 ├── docs/              # 제작지시서 및 설계 문서
@@ -77,7 +77,7 @@ PostgreSQL을 데이터 저장소로 사용하고 Spring Data JPA를 통해 연�
 
 ## 🖥️ 5. 프론트엔드 프로토타입 (React + TypeScript)
 
-사용자가 사용하던 엑셀 기록일지의 네 영역을 OSIS.Tempo의 **반응형 대시보드**로 옮긴 초기 화면입니다. 현재는 별도 백엔드와 DB 없이 프론트엔드에서만 동작합니다.
+사용자가 사용하던 엑셀 기록일지의 네 영역을 Tempo의 **반응형 대시보드**로 옮긴 초기 화면입니다. 현재는 별도 백엔드와 DB 없이 프론트엔드에서만 동작합니다.
 
 ### 기본 화면 배치
 
@@ -130,14 +130,14 @@ UI 프레임워크는 React 18 + TypeScript + Vite, 위젯 레이아웃은 `reac
 
 | 시기 | 내용 |
 |---|---|
-| 2026년 | OSIS.TEMPO 프로젝트 기획 및 초기 아키텍처 설계 |
+| 2026년 | Tempo 프로젝트 기획 및 초기 아키텍처 설계 |
 | 2026년 11월 | React·TypeScript 기반 Today / Tasks / Upcoming / Notes 대시보드 UI 구현, 위젯 드래그·크기 조절·로컬 배치 저장 |\n| 예정 | 월간·주간 캘린더 UI 개발 |
 | 예정 | Spring Boot REST API 및 PostgreSQL 연동 |
 | 예정 | PC·모바일 웹 서비스 배포 |
 
 ## 📜 7. 라이선스
 
-**OSIS.TEMPO는 독점 소프트웨어 프로젝트이며 오픈소스 라이선스를 부여하지 않습니다.**
+**Tempo는 독점 소프트웨어 프로젝트이며 오픈소스 라이선스를 부여하지 않습니다.**
 
 공개 자료는 포트폴리오·기술 소개 목적입니다. 소스코드의 별도 이용은 정당한 권리자의 허락이 필요하며, 관련 법령과 GitHub 서비스 약관에 따라 허용되는 행위는 제외합니다.
 
