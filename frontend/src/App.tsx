@@ -48,7 +48,7 @@ const seedTasks: Task[] = [
   { id: 'sample-2', title: 'GitHub 프로젝트 정리', category: '프로젝트', priority: '중', done: false, today: true },
   { id: 'sample-3', title: '포트폴리오 상세 내용 작성', category: '이직', priority: '상', done: false, today: true },
   { id: 'sample-4', title: '독서 30분', category: '개인', priority: '하', done: true, today: true },
-  { id: 'sample-5', title: 'OSIS.Tempo 프론트엔드 검토', category: '프로젝트', priority: '중', done: false, today: false },
+  { id: 'sample-5', title: 'Tempo 프론트엔드 검토', category: '프로젝트', priority: '중', done: false, today: false },
 ];
 
 function loadJson<T>(key: string, fallback: T): T {
@@ -122,7 +122,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const events: EventItem[] = useMemo(() => [
     { id: 'sample-event-1', title: '포트폴리오 검토', category: '이직', date: plusDays(2), detail: '프로젝트 소개 및 기술 스택 점검' },
-    { id: 'sample-event-2', title: 'OSIS.Tempo 설계 정리', category: '프로젝트', date: plusDays(4), detail: '프론트엔드 화면과 데이터 흐름' },
+    { id: 'sample-event-2', title: 'Tempo 설계 정리', category: '프로젝트', date: plusDays(4), detail: '프론트엔드 화면과 데이터 흐름' },
     { id: 'sample-event-3', title: '학습 내용 복습', category: '공부', date: plusDays(7), detail: 'Spring Boot / TypeScript' },
     { id: 'sample-event-4', title: '개인 일정 확인', category: '개인', date: plusDays(12), detail: '준비물 및 시간 확인' },
   ], []);
@@ -156,7 +156,7 @@ export default function App() {
 
   return <div className="app-shell">
     <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
-      <div className="brand"><span className="brand-symbol">◩</span><span>OSIS.<em>Tempo</em></span></div>
+      <div className="brand"><span className="brand-symbol">◩</span><span><em>Tempo</em></span></div>
       <div className="nav-section-label">WORKSPACE</div>
       <nav aria-label="메인 메뉴">
         <a href="#dashboard" className="nav-link active" onClick={() => setSidebarOpen(false)}>▦ <span>기록일지</span></a>
@@ -176,7 +176,7 @@ export default function App() {
       <header className="topbar">
         <button type="button" className="menu-toggle" aria-label="메뉴 열기" onClick={() => setSidebarOpen(x => !x)}>☰</button>
         <div><strong>기록일지</strong><span className="topbar-divider">/</span><span>대시보드</span></div>
-        <span className="topbar-tag">OSIS.Tempo · Preview</span>
+        <span className="topbar-tag">Tempo · Preview</span>
       </header>
       <main className="main-content">
         <div className="page-intro">
@@ -273,7 +273,7 @@ export default function App() {
             </Widget>
           </div>
         </Grid>
-        <footer className="app-footer">OSIS.Tempo — 사용자 정의 대시보드 프로토타입 · 데이터는 현재 브라우저에만 보관됩니다.</footer>
+        <footer className="app-footer">Tempo — 사용자 정의 대시보드 프로토타입 · 데이터는 현재 브라우저에만 보관됩니다.</footer>
       </main>
     </div>
   </div>;
