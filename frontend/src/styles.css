@@ -63,6 +63,16 @@ h1 { font-size: 25px; font-weight: 750; letter-spacing: -.7px; margin: 0; color:
 .col-priority { width: 64px; }
 .col-dueDate { width: 130px; }
 .col-note { width: 24%; }
+.col-delete { width: 38px; }
+.record-table.editing { min-width: 558px; }
+.panel-today .record-table.editing { min-width: 438px; }
+.panel-upcoming .record-table.editing { min-width: 508px; }
+.record-table .delete-cell { position: sticky; right: 0; text-align: center; background: #fff; box-shadow: -1px 0 #e6edf5; }
+.record-table th.delete-cell { background: #f1f5fa; z-index: 3; }
+.record-table .selected-row .delete-cell { background: #edf5ff; }
+.record-table .draft-row .delete-cell { background: #f0f6ff; }
+.row-delete { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 1px solid #eec8ce; border-radius: 50%; padding: 0; font-size: 19px; line-height: 1; font-weight: 650; background: #fff1f2; color: #bb3f51; }
+.row-delete:hover { background: #bb3f51; color: #fff; border-color: #bb3f51; }
 .record-table th { position: sticky; top: 0; z-index: 2; background: #f1f5fa; padding: 0; text-align: left; border-bottom: 1px solid #dce5f0; font-size: 12px; }
 .record-table th button { display: block; width: 100%; padding: 10px 8px; text-align: left; border: 0; background: transparent; font-weight: 650; color: #567089; white-space: nowrap; }
 .record-table th:first-child button { text-align: center; }
