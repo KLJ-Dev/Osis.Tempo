@@ -131,7 +131,22 @@ h1 { font-size: 25px; font-weight: 750; letter-spacing: -.7px; margin: 0; color:
 .empty-hint, .settings-body p { color: #788da4; font-size: 12px; line-height: 1.7; margin: 0; }
 .settings-panel { max-width: 580px; }
 .settings-body select { width: 180px; border: 1px solid #dbe5f1; border-radius: 6px; background: white; padding: 9px; }
-@media (max-width: 950px) {
+@media (min-width: 701px) and (max-width: 1200px) {
+  .record-layout.overview { gap: 12px; }
+  .record-layout.overview .panel-heading { padding: 12px 10px; }
+  .record-layout.overview .panel-heading > div { gap: 6px; }
+  .record-layout.overview .panel-task .record-table { min-width: 365px; }
+  .record-layout.overview .panel-task .record-table.editing { min-width: 403px; }
+  .record-layout.overview .panel-today .record-table { min-width: 300px; }
+  .record-layout.overview .panel-today .record-table.editing { min-width: 338px; }
+  .record-layout.overview .panel-task .col-completed { width: 40px; }
+  .record-layout.overview .panel-task .col-priority { width: 54px; }
+  .record-layout.overview .panel-task .col-dueDate { width: 110px; }
+  .record-layout.overview .panel-task .col-note { width: 18%; }
+  .record-layout.overview .panel-task .record-table th button { padding-inline: 4px; }
+  .record-layout.overview .panel-task .record-table td { padding-inline: 3px; }
+}
+@media (max-width: 700px) {
   .record-layout.overview { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 600px) {
