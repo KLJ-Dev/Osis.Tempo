@@ -35,7 +35,7 @@ h1 { font-size: 25px; font-weight: 750; letter-spacing: -.7px; margin: 0; color:
 .tabs button { flex: 1; padding: 10px 8px; background: transparent; border: 0; border-radius: 6px; color: #63758c; font-weight: 600; }
 .tabs button.active { background: white; color: #1d5ea8; box-shadow: 0 1px 4px #173b631a; }
 .record-layout { display: grid; gap: 17px; align-items: start; }
-.record-layout.overview { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.record-layout.overview { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
 .record-layout.overview .panel-upcoming { grid-column: 1 / -1; }
 .record-layout.single { grid-template-columns: minmax(0, 1fr); }
 .record-panel { background: #fff; min-width: 0; border: 1px solid #dae3ef; border-radius: 10px; box-shadow: 0 3px 12px #203e6009; overflow: hidden; }
