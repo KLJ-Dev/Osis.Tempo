@@ -1,280 +1,233 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { Responsive, WidthProvider } from 'react-grid-layout';
+import { useEffect, useState, type FormEvent } from 'react';
 
-const Grid = WidthProvider(Responsive);
 type Priority = '상' | '중' | '하';
-type Category = '이직' | '공부' | '프로젝트' | '개인';
-type Task = { id: string; title: string; category: Category; priority: Priority; done: boolean; today: boolean };
-type EventItem = { id: string; title: string; category: Category; date: string; detail: string };
-type WidgetKey = 'today' | 'tasks' | 'upcoming' | 'notes';
-type WidgetLayout = { i: string; x: number; y: number; w: number; h: number; minW?: number; minH?: number; maxW?: number };
-type LayoutMap = Record<string, WidgetLayout[]>;
+type Tab = '전체' | 'Today' | 'Task' | 'Upcoming';
+type Page = '기록일지' | '캘린더' | '설정';
+type Kind = 'task' | 'today' | 'upcoming';
+type RecordBase = { id: string; priority: Priority; content: string; note: string };
+export type Task = RecordBase & { completed: boolean; dueDate: string };
+export type Today = RecordBase & { completed: boolean };
+export type Upcoming = RecordBase & { dueDate: string };
+type Entry = Task | Today | Upcoming;
+type Draft = Omit<Task, 'id'>;
+type Memo = { id: string; date: string; content: string };
+type Store = { task: Task[]; today: Today[]; upcoming: Upcoming[]; memos: Memo[]; defaultTab: Tab };
+type Column = 'completed' | 'priority' | 'dueDate' | 'content' | 'note';
 
-const STORAGE = {
-  layout: 'osis-tempo:layout:v1',
-  tasks: 'osis-tempo:tasks:v1',
-  notes: 'osis-tempo:notes:v1',
+const TABS: Tab[] = ['전체', 'Today', 'Task', 'Upcoming'];
+const PAGES: Page[] = ['기록일지', '캘린더', '설정'];
+const TITLES: Record<Kind, string> = { task: 'Task', today: 'Today', upcoming: 'Upcoming' };
+const LABELS: Record<Column, string> = { completed: '완료', priority: '중요도', dueDate: '기한', content: '내용', note: '비고' };
+const COLUMNS: Record<Kind, Column[]> = {
+  task: ['completed', 'priority', 'dueDate', 'content', 'note'],
+  today: ['completed', 'priority', 'content', 'note'],
+  upcoming: ['priority', 'dueDate', 'content', 'note'],
 };
-
-const DEFAULT_LAYOUT: LayoutMap = {
-  lg: [
-    { i: 'today', x: 0, y: 0, w: 10, h: 4, minW: 4, minH: 3 },
-    { i: 'tasks', x: 0, y: 4, w: 4, h: 7, minW: 3, minH: 4 },
-    { i: 'upcoming', x: 4, y: 4, w: 6, h: 7, minW: 3, minH: 4 },
-    { i: 'notes', x: 0, y: 11, w: 10, h: 4, minW: 3, minH: 3 },
-  ],
-  md: [
-    { i: 'today', x: 0, y: 0, w: 10, h: 4, minW: 4, minH: 3 },
-    { i: 'tasks', x: 0, y: 4, w: 4, h: 7, minW: 3, minH: 4 },
-    { i: 'upcoming', x: 4, y: 4, w: 6, h: 7, minW: 3, minH: 4 },
-    { i: 'notes', x: 0, y: 11, w: 10, h: 4, minW: 3, minH: 3 },
-  ],
-  sm: [
-    { i: 'today', x: 0, y: 0, w: 1, h: 4, minW: 1, maxW: 1, minH: 3 },
-    { i: 'tasks', x: 0, y: 4, w: 1, h: 7, minW: 1, maxW: 1, minH: 4 },
-    { i: 'upcoming', x: 0, y: 11, w: 1, h: 7, minW: 1, maxW: 1, minH: 4 },
-    { i: 'notes', x: 0, y: 18, w: 1, h: 4, minW: 1, maxW: 1, minH: 3 },
-  ],
-  xs: [
-    { i: 'today', x: 0, y: 0, w: 1, h: 4, minW: 1, maxW: 1, minH: 3 },
-    { i: 'tasks', x: 0, y: 4, w: 1, h: 7, minW: 1, maxW: 1, minH: 4 },
-    { i: 'upcoming', x: 0, y: 11, w: 1, h: 7, minW: 1, maxW: 1, minH: 4 },
-    { i: 'notes', x: 0, y: 18, w: 1, h: 4, minW: 1, maxW: 1, minH: 3 },
-  ],
-};
-const widgetKeys: WidgetKey[] = ['today', 'tasks', 'upcoming', 'notes'];
-const seedTasks: Task[] = [
-  { id: 'sample-1', title: 'Java / Spring Boot 학습', category: '공부', priority: '상', done: false, today: true },
-  { id: 'sample-2', title: 'GitHub 프로젝트 정리', category: '프로젝트', priority: '중', done: false, today: true },
-  { id: 'sample-3', title: '포트폴리오 상세 내용 작성', category: '이직', priority: '상', done: false, today: true },
-  { id: 'sample-4', title: '독서 30분', category: '개인', priority: '하', done: true, today: true },
-  { id: 'sample-5', title: 'Tempo 프론트엔드 검토', category: '프로젝트', priority: '중', done: false, today: false },
-];
-
-function loadJson<T>(key: string, fallback: T): T {
-  try {
-    const text = localStorage.getItem(key);
-    return text ? JSON.parse(text) as T : fallback;
-  } catch {
-    return fallback;
-  }
-}
-function loadLayouts(): LayoutMap {
-  const saved = loadJson<unknown>(STORAGE.layout, null);
-  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return structuredClone(DEFAULT_LAYOUT);
-  for (const size of Object.keys(DEFAULT_LAYOUT)) {
-    const items = (saved as Record<string, unknown>)[size];
-    if (!Array.isArray(items) || items.length !== 4) return structuredClone(DEFAULT_LAYOUT);
-    const ids = items.map(item => (item && typeof item === 'object' ? (item as { i?: unknown }).i : null));
-    if (new Set(ids).size !== 4 || widgetKeys.some(key => !ids.includes(key))) return structuredClone(DEFAULT_LAYOUT);
-    if (items.some(item => !item || typeof item !== 'object' ||
-      ['x', 'y', 'w', 'h'].some(field => {
-        const value = (item as Record<string, unknown>)[field];
-        return typeof value !== 'number' || !Number.isInteger(value) ||
-          value < (field === 'w' || field === 'h' ? 1 : 0);
-      }))) return structuredClone(DEFAULT_LAYOUT);
-  }
-  return saved as LayoutMap;
-}
-function plusDays(days: number): string {
-  const now = new Date();
-  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
+const STORAGE = 'tempo:records:v2';
+const LEGACY_TASKS = 'osis-tempo:tasks:v1';
+const LEGACY_NOTES = 'osis-tempo:notes:v1';
+const EMPTY_DRAFT: Draft = { completed: false, priority: '중', dueDate: '', content: '', note: '' };
+const newId = () => globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+function dateKey(date: Date) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
 }
-function formatDate(date: Date): string {
-  return new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }).format(date);
+function readJson(key: string): unknown {
+  try { const value = localStorage.getItem(key); return value === null ? null : JSON.parse(value); }
+  catch { return null; }
 }
-function dDay(date: string): string {
-  const [year, month, day] = date.split('-').map(Number);
-  const target = new Date(year, month - 1, day);
-  const now = new Date();
-  const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const days = Math.round((target.getTime() - base.getTime()) / 86_400_000);
-  return days === 0 ? 'D-DAY' : days > 0 ? `D-${days}` : `D+${Math.abs(days)}`;
+function object(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
-function Widget({ name, subtitle, editing, children, action }: {
-  name: string; subtitle?: string; editing: boolean; children: ReactNode; action?: ReactNode;
+function priority(value: unknown): Priority { return value === '상' || value === '하' ? value : '중'; }
+function string(value: unknown): string { return typeof value === 'string' ? value : ''; }
+function base(value: unknown): RecordBase {
+  const row = object(value);
+  return { id: string(row.id) || newId(), priority: priority(row.priority), content: string(row.content), note: string(row.note) };
+}
+function array(value: unknown): unknown[] { return Array.isArray(value) ? value : []; }
+function loadStore(): Store {
+  const saved = readJson(STORAGE);
+  if (saved !== null && typeof saved === 'object' && !Array.isArray(saved)) {
+    const s = object(saved);
+    return {
+      task: array(s.task).map(row => ({ ...base(row), completed: object(row).completed === true, dueDate: string(object(row).dueDate) })),
+      today: array(s.today).map(row => ({ ...base(row), completed: object(row).completed === true })),
+      upcoming: array(s.upcoming).map(row => ({ ...base(row), dueDate: string(object(row).dueDate) })),
+      memos: array(s.memos).map(value => { const m = object(value); return { id: string(m.id) || newId(), date: string(m.date), content: string(m.content) }; }).filter(m => /^\d{4}-\d{2}-\d{2}$/.test(m.date)),
+      defaultTab: TABS.includes(s.defaultTab as Tab) ? s.defaultTab as Tab : '전체',
+    };
+  }
+  // 기존 데모의 작업 및 메모는 새 구조로 옮기되 원래 저장 키는 유지한다.
+  const legacy = array(readJson(LEGACY_TASKS)).map(object).filter(row => typeof row.title === 'string');
+  const task = legacy.map(row => ({ id: string(row.id) || newId(), priority: priority(row.priority), content: string(row.title), note: '', completed: row.done === true, dueDate: '' }));
+  const today = legacy.flatMap((row, index) => row.today === true ? [{ id: newId(), priority: task[index].priority, content: task[index].content, note: '', completed: task[index].completed }] : []);
+  const oldNote = readJson(LEGACY_NOTES);
+  const memos = typeof oldNote === 'string' && oldNote.trim() && oldNote !== '오늘의 계획, 학습 기록, 아이디어를 자유롭게 작성하세요.'
+    ? [{ id: newId(), date: dateKey(new Date()), content: oldNote }] : [];
+  return { task, today, upcoming: [], memos, defaultTab: '전체' };
+}
+function sortValue(row: Entry, column: Column): string | number {
+  switch (column) {
+    case 'completed': return 'completed' in row && row.completed ? 1 : 0;
+    case 'dueDate': return 'dueDate' in row ? row.dueDate || '9999-99-99' : '';
+    case 'priority': return { '상': 0, '중': 1, '하': 2 }[row.priority];
+    default: return row[column];
+  }
+}
+function compare(a: Entry, b: Entry, column: Column) {
+  const x = sortValue(a, column), y = sortValue(b, column);
+  return typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'ko');
+}
+
+function RecordGrid({ kind, rows, onAdd, onPatch, onDelete }: {
+  kind: Kind; rows: Entry[]; onAdd: (draft: Draft) => void;
+  onPatch: (id: string, patch: Partial<Draft>) => void; onDelete: (id: string) => void;
 }) {
-  return <section className="tempo-widget">
-    <header className={`widget-heading ${editing ? 'widget-handle' : ''}`}>
-      <div className="widget-title-line">
-        {editing && <span className="drag-grip" aria-hidden="true">⠿</span>}
-        <div><h2>{name}</h2>{subtitle && <p>{subtitle}</p>}</div>
+  const [selected, setSelected] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [sort, setSort] = useState<{ column: Column; ascending: boolean } | null>(null);
+  const columns = COLUMNS[kind];
+  const sorted = sort ? [...rows].sort((a, b) => compare(a, b, sort.column) * (sort.ascending ? 1 : -1)) : rows;
+  const hasSelection = rows.some(row => row.id === selected);
+  const count = rows.filter(row => 'completed' in row && row.completed).length;
+  const formId = 'add-' + kind;
+  function startAdd() { setDraft({ ...EMPTY_DRAFT }); setSelected(null); }
+  function saveDraft(event: FormEvent) {
+    event.preventDefault();
+    if (!draft || !draft.content.trim()) return;
+    onAdd({ ...draft, content: draft.content.trim() });
+    setDraft(null);
+  }
+  function cell(row: Entry | Draft, column: Column, change: (patch: Partial<Draft>) => void, isDraft = false) {
+    const label = TITLES[kind] + ' ' + LABELS[column];
+    if (column === 'completed') return <input aria-label={label} type="checkbox" checked={'completed' in row && row.completed} onChange={e => change({ completed: e.target.checked })}/>;
+    if (column === 'priority') return <select aria-label={label} className={'priority priority-' + row.priority} value={row.priority} onChange={e => change({ priority: priority(e.target.value) })}><option>상</option><option>중</option><option>하</option></select>;
+    if (column === 'dueDate') return <input aria-label={label} type="date" value={'dueDate' in row ? row.dueDate : ''} onChange={e => change({ dueDate: e.target.value })}/>;
+    return <input aria-label={label} className={column === 'content' && 'completed' in row && row.completed ? 'completed-text' : ''} value={row[column]} placeholder={isDraft ? (column === 'content' ? '내용 입력' : '비고 입력') : ''} required={isDraft && column === 'content'} form={isDraft ? formId : undefined} autoFocus={isDraft && column === 'content'} onChange={e => change({ [column]: e.target.value })}/>;
+  }
+  return <section className={'record-panel panel-' + kind}>
+    <header className="panel-heading">
+      <div><h2>{TITLES[kind]}</h2><span className="record-count">{kind === 'upcoming' ? rows.length + '건' : count + ' / ' + rows.length + ' 완료'}</span></div>
+      <div className="panel-actions">
+        <button className="button secondary danger" disabled={!hasSelection} onClick={() => {
+          if (selected && window.confirm('선택한 레코드를 삭제하시겠습니까?')) { onDelete(selected); setSelected(null); }
+        }}>삭제</button>
+        <button className="button primary" disabled={draft !== null} onClick={startAdd}>＋ 추가</button>
       </div>
-      {action && <div className="widget-action" onPointerDown={event => event.stopPropagation()}>{action}</div>}
     </header>
-    <div className="widget-body">{children}</div>
+    <form id={formId} onSubmit={saveDraft}/>
+    <div className="table-scroll">
+      <table className="record-table">
+        <colgroup>{columns.map(column => <col key={column} className={'col-' + column}/>)}</colgroup>
+        <thead><tr>{columns.map(column => <th key={column} scope="col" aria-sort={sort?.column === column ? (sort.ascending ? 'ascending' : 'descending') : 'none'}><button onClick={() => setSort(current => ({ column, ascending: current?.column === column ? !current.ascending : true }))}>{LABELS[column]}{sort?.column === column && <span aria-hidden="true">{sort.ascending ? ' ↑' : ' ↓'}</span>}</button></th>)}</tr></thead>
+        <tbody>
+          {sorted.map(row => <tr key={row.id} className={selected === row.id ? 'selected-row' : ''} onClick={() => setSelected(row.id)} onFocusCapture={() => setSelected(row.id)}>
+            {columns.map(column => <td key={column}>{cell(row, column, patch => onPatch(row.id, patch))}</td>)}
+          </tr>)}
+          {!rows.length && !draft && <tr><td colSpan={columns.length} className="empty-cell">등록된 기록이 없습니다.</td></tr>}
+          {draft && <tr className="draft-row">{columns.map(column => <td key={column}>{cell(draft, column, patch => setDraft(current => current ? { ...current, ...patch } : null), true)}</td>)}</tr>}
+        </tbody>
+      </table>
+    </div>
+    {draft && <div className="draft-actions"><span>새 레코드</span><button className="button secondary" onClick={() => setDraft(null)}>취소</button><button className="button primary" form={formId} type="submit" disabled={!draft.content.trim()}>저장</button></div>}
   </section>;
 }
 
+function Calendar({ memos, onAdd, onEdit, onDelete }: {
+  memos: Memo[]; onAdd: (date: string, content: string) => void;
+  onEdit: (id: string, content: string) => void; onDelete: (id: string) => void;
+}) {
+  const now = new Date();
+  const [month, setMonth] = useState(() => new Date(now.getFullYear(), now.getMonth(), 1));
+  const [selected, setSelected] = useState(() => dateKey(now));
+  const [draft, setDraft] = useState('');
+  const today = dateKey(now);
+  const firstDay = month.getDay();
+  const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const cellCount = Math.ceil((firstDay + days) / 7) * 7;
+  const cells = Array.from({ length: cellCount }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i - firstDay + 1));
+  const selectedMemos = memos.filter(memo => memo.date === selected);
+  function move(delta: number) { const next = new Date(month.getFullYear(), month.getMonth() + delta, 1); setMonth(next); setSelected(dateKey(next)); setDraft(''); }
+  function choose(date: Date) { setSelected(dateKey(date)); setDraft(''); if (date.getMonth() !== month.getMonth() || date.getFullYear() !== month.getFullYear()) setMonth(new Date(date.getFullYear(), date.getMonth(), 1)); }
+  return <div className="calendar-layout">
+    <section className="record-panel calendar-panel">
+      <header className="panel-heading calendar-heading"><div><button className="button secondary" aria-label="이전 달" onClick={() => move(-1)}>‹</button><h2>{month.getFullYear()}년 {month.getMonth() + 1}월</h2><button className="button secondary" aria-label="다음 달" onClick={() => move(1)}>›</button></div><button className="button secondary" onClick={() => choose(new Date())}>오늘</button></header>
+      <div className="calendar-grid">
+        {['일', '월', '화', '수', '목', '금', '토'].map((day, index) => <div className={'weekday weekday-' + index} key={day}>{day}</div>)}
+        {cells.map(date => { const key = dateKey(date); const list = memos.filter(memo => memo.date === key); return <button type="button" key={key} aria-label={key + ' 메모 ' + list.length + '개'} aria-pressed={selected === key} className={['calendar-day', date.getMonth() !== month.getMonth() ? 'outside' : '', key === today ? 'current-day' : '', key === selected ? 'active-day' : ''].join(' ')} onClick={() => choose(date)}><span className="day-number">{date.getDate()}</span>{list.slice(0, 2).map(memo => <span key={memo.id} className="calendar-memo-preview">{memo.content || '메모'}</span>)}{list.length > 2 && <span className="more-memos">+{list.length - 2}개</span>}</button>; })}
+      </div>
+    </section>
+    <section className="record-panel memo-panel">
+      <header className="panel-heading"><div><h2>{selected}</h2><span className="record-count">메모 {selectedMemos.length}건</span></div></header>
+      <div className="memo-body">
+        {selectedMemos.map(memo => <div className="memo-card" key={memo.id}><textarea aria-label={selected + ' 메모 수정'} value={memo.content} onChange={e => onEdit(memo.id, e.target.value)}/><button className="button secondary danger" onClick={() => { if (window.confirm('메모를 삭제하시겠습니까?')) onDelete(memo.id); }}>삭제</button></div>)}
+        {!selectedMemos.length && <p className="empty-hint">이 날짜에 등록된 메모가 없습니다.</p>}
+        <form className="memo-form" onSubmit={e => { e.preventDefault(); if (draft.trim()) { onAdd(selected, draft.trim()); setDraft(''); } }}>
+          <label htmlFor="new-memo">새 메모</label><textarea id="new-memo" value={draft} onChange={e => setDraft(e.target.value)} placeholder="메모를 입력하세요." required/><button className="button primary" disabled={!draft.trim()} type="submit">＋ 메모 추가</button>
+        </form>
+      </div>
+    </section>
+  </div>;
+}
+
 export default function App() {
-  const [editing, setEditing] = useState(false);
-  const [layouts, setLayouts] = useState<LayoutMap>(loadLayouts);
-  const [tasks, setTasks] = useState<Task[]>(() => {
-    const initial = loadJson<unknown>(STORAGE.tasks, seedTasks);
-    return Array.isArray(initial) && initial.every(x => x && typeof x.id === 'string' && typeof x.title === 'string' && typeof x.done === 'boolean')
-      ? initial as Task[] : seedTasks;
-  });
-  const [notes, setNotes] = useState(() => loadJson<string>(STORAGE.notes, '오늘의 계획, 학습 기록, 아이디어를 자유롭게 작성하세요.'));
-  const [newTask, setNewTask] = useState('');
-  const [filter, setFilter] = useState<'전체' | Category>('전체');
-  const [showForm, setShowForm] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const events: EventItem[] = useMemo(() => [
-    { id: 'sample-event-1', title: '포트폴리오 검토', category: '이직', date: plusDays(2), detail: '프로젝트 소개 및 기술 스택 점검' },
-    { id: 'sample-event-2', title: 'Tempo 설계 정리', category: '프로젝트', date: plusDays(4), detail: '프론트엔드 화면과 데이터 흐름' },
-    { id: 'sample-event-3', title: '학습 내용 복습', category: '공부', date: plusDays(7), detail: 'Spring Boot / TypeScript' },
-    { id: 'sample-event-4', title: '개인 일정 확인', category: '개인', date: plusDays(12), detail: '준비물 및 시간 확인' },
-  ], []);
-  const todayTasks = tasks.filter(task => task.today);
-  const doneCount = todayTasks.filter(task => task.done).length;
-  const completion = todayTasks.length ? Math.round(doneCount / todayTasks.length * 100) : 0;
-  const visibleTasks = filter === '전체' ? tasks : tasks.filter(task => task.category === filter);
+  const [data, setData] = useState<Store>(loadStore);
+  const [page, setPage] = useState<Page>('기록일지');
+  const [tab, setTab] = useState<Tab>(() => data.defaultTab);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [storageError, setStorageError] = useState(false);
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE, JSON.stringify(data)); setStorageError(false); }
+    catch { setStorageError(true); }
+  }, [data]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [menuOpen]);
 
-  useEffect(() => { localStorage.setItem(STORAGE.layout, JSON.stringify(layouts)); }, [layouts]);
-  useEffect(() => { localStorage.setItem(STORAGE.tasks, JSON.stringify(tasks)); }, [tasks]);
-  useEffect(() => { localStorage.setItem(STORAGE.notes, JSON.stringify(notes)); }, [notes]);
-
-  function toggleTask(id: string) {
-    setTasks(current => current.map(task => task.id === id ? { ...task, done: !task.done } : task));
+  function add(kind: Kind, draft: Draft) {
+    const row: RecordBase = { id: newId(), priority: draft.priority, content: draft.content, note: draft.note };
+    setData(current => {
+      if (kind === 'task') return { ...current, task: [...current.task, { ...row, completed: draft.completed, dueDate: draft.dueDate }] };
+      if (kind === 'today') return { ...current, today: [...current.today, { ...row, completed: draft.completed }] };
+      return { ...current, upcoming: [...current.upcoming, { ...row, dueDate: draft.dueDate }] };
+    });
   }
-  function addTask(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const title = newTask.trim();
-    if (!title) return;
-    setTasks(items => [...items, {
-      id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, title,
-      category: filter === '전체' ? '프로젝트' : filter, priority: '중', done: false, today: true,
-    }]);
-    setNewTask('');
-    setShowForm(false);
+  function patch(kind: Kind, id: string, change: Partial<Draft>) {
+    setData(current => {
+      if (kind === 'task') return { ...current, task: current.task.map(row => row.id === id ? { ...row, ...change } : row) };
+      if (kind === 'today') return { ...current, today: current.today.map(row => row.id === id ? { ...row, ...change } : row) };
+      return { ...current, upcoming: current.upcoming.map(row => row.id === id ? { ...row, ...change } : row) };
+    });
   }
-  function resetLayout() {
-    if (!window.confirm('위젯 배치를 기본값으로 되돌리시겠습니까? 일정과 메모 데이터는 유지됩니다.')) return;
-    setLayouts(structuredClone(DEFAULT_LAYOUT));
+  function remove(kind: Kind, id: string) {
+    setData(current => ({ ...current, [kind]: current[kind].filter(row => row.id !== id) }));
   }
-
+  function grid(kind: Kind) {
+    return <RecordGrid key={kind} kind={kind} rows={data[kind]} onAdd={draft => add(kind, draft)} onPatch={(id, change) => patch(kind, id, change)} onDelete={id => remove(kind, id)}/>;
+  }
+  const todayLabel = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date());
   return <div className="app-shell">
-    <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
-      <div className="brand"><span className="brand-symbol">◩</span><span><em>Tempo</em></span></div>
-      <div className="nav-section-label">WORKSPACE</div>
-      <nav aria-label="메인 메뉴">
-        <a href="#dashboard" className="nav-link active" onClick={() => setSidebarOpen(false)}>▦ <span>기록일지</span></a>
-        <a href="#today" className="nav-link" onClick={() => setSidebarOpen(false)}>◉ <span>Today</span></a>
-        <a href="#tasks" className="nav-link" onClick={() => setSidebarOpen(false)}>☑ <span>Tasks</span></a>
-        <a href="#upcoming" className="nav-link" onClick={() => setSidebarOpen(false)}>▤ <span>Upcoming</span></a>
-        <a href="#notes" className="nav-link" onClick={() => setSidebarOpen(false)}>▣ <span>Notes</span></a>
-      </nav>
-      <div className="sidebar-divider" />
-      <div className="nav-section-label">내 분류</div>
-      <div className="category-list">{(['이직', '공부', '프로젝트', '개인'] as Category[]).map(category =>
-        <span key={category}><i className={`dot ${category}`}/>{category}</span>)}</div>
-      <p className="sidebar-caption">나만의 일정을 한눈에.<br/>지금은 프론트엔드 데모입니다.</p>
-    </aside>
-
-    <div className="workspace" id="dashboard">
-      <header className="topbar">
-        <button type="button" className="menu-toggle" aria-label="메뉴 열기" onClick={() => setSidebarOpen(x => !x)}>☰</button>
-        <div><strong>기록일지</strong><span className="topbar-divider">/</span><span>대시보드</span></div>
-        <span className="topbar-tag">Tempo · Preview</span>
-      </header>
-      <main className="main-content">
-        <div className="page-intro">
-          <div>
-            <p className="eyebrow">MY DAILY WORKSPACE</p>
-            <h1>오늘도 차근차근, 나의 템포대로.</h1>
-            <p className="intro-subtitle">{formatDate(new Date())} · 할 일과 예정된 일정을 한눈에 확인하세요.</p>
-          </div>
-          <div className="toolbar">
-            {editing && <button type="button" className="secondary-button" onClick={resetLayout}>↺ 기본 배치</button>}
-            <button type="button" className={`primary-button ${editing ? 'editing' : ''}`} onClick={() => setEditing(x => !x)}>
-              {editing ? '✓ 배치 저장' : '⠿ 레이아웃 편집'}
-            </button>
-          </div>
+    <header className="topbar">
+      <button className="menu-toggle" aria-label="메뉴 열기" aria-expanded={menuOpen} aria-controls="side-menu" onClick={() => setMenuOpen(true)}>☰</button>
+      <button className="brand" onClick={() => setPage('기록일지')}><span className="brand-symbol">◩</span>Tempo</button>
+      <span className="topbar-divider"/><span className="page-label">{page}</span><span className="topbar-date">{todayLabel}</span>
+    </header>
+    {menuOpen && <><button className="menu-backdrop" aria-label="메뉴 닫기" onClick={() => setMenuOpen(false)}/><aside id="side-menu" className="sidebar" aria-label="메인 메뉴"><div className="sidebar-heading"><strong>Tempo</strong><button className="menu-toggle" aria-label="메뉴 닫기" onClick={() => setMenuOpen(false)}>×</button></div><nav>{PAGES.map((item, index) => <button key={item} className={'nav-link ' + (page === item ? 'active' : '')} aria-current={page === item ? 'page' : undefined} onClick={() => { setPage(item); setMenuOpen(false); }}><span aria-hidden="true">{['▦', '▣', '⚙'][index]}</span>{item}</button>)}</nav></aside></>}
+    <main className="main-content">
+      <div className="page-heading"><h1>{page}</h1><span className={storageError ? 'storage-warning' : 'storage-label'} role="status">{storageError ? '브라우저 저장 실패 · 현재 화면에만 유지됩니다.' : '이 브라우저에 자동 저장'}</span></div>
+      {page === '기록일지' && <>
+        <nav className="tabs" aria-label="기록일지 탭">{TABS.map(item => <button key={item} aria-pressed={tab === item} className={tab === item ? 'active' : ''} onClick={() => setTab(item)}>{item}</button>)}</nav>
+        <div className={'record-layout ' + (tab === '전체' ? 'overview' : 'single')}>
+          {(tab === '전체' || tab === 'Task') && grid('task')}
+          {(tab === '전체' || tab === 'Today') && grid('today')}
+          {(tab === '전체' || tab === 'Upcoming') && grid('upcoming')}
         </div>
-
-        <div className="summary-row" aria-label="작업 요약">
-          <div className="summary-item"><span>오늘 할 일</span><strong>{todayTasks.length}<small>건</small></strong></div>
-          <div className="summary-item"><span>오늘 완료</span><strong>{doneCount}<small>건</small></strong></div>
-          <div className="summary-item"><span>다가오는 일정</span><strong>{events.length}<small>건</small></strong></div>
-          <div className="summary-item"><span>오늘 달성률</span><strong>{completion}<small>%</small></strong></div>
-        </div>
-        {editing && <div className="edit-banner" role="status">⠿ 위젯 제목을 잡아 이동하고, 오른쪽 아래 모서리에서 크기를 조절하세요. '배치 저장'을 누르면 편집을 종료합니다.</div>}
-
-        <Grid
-          className={`tempo-grid ${editing ? 'grid-editing' : ''}`}
-          layouts={layouts}
-          breakpoints={{ lg: 1200, md: 700, sm: 520, xs: 0 }}
-          cols={{ lg: 10, md: 10, sm: 1, xs: 1 }}
-          rowHeight={60}
-          margin={[16, 16]}
-          containerPadding={[0, 0]}
-          draggableHandle=".widget-handle"
-          isDraggable={editing}
-          isResizable={editing}
-          resizeHandles={['se']}
-          onLayoutChange={(_current, next) => { if (editing) setLayouts(next); }}
-        >
-          <div key="today" id="today">
-            <Widget name="Today" subtitle="오늘 해야 할 일" editing={editing} action={<span className="count-pill">{doneCount} / {todayTasks.length} 완료</span>}>
-              <div className="today-grid">
-                {todayTasks.length === 0 && <p className="empty-hint">오늘 할 일이 없습니다. Tasks에서 추가해 보세요.</p>}
-                {todayTasks.map(task => <label key={task.id} className={`today-task ${task.done ? 'completed' : ''}`}>
-                  <input type="checkbox" checked={task.done} onChange={() => toggleTask(task.id)}/>
-                  <span className="today-task-title">{task.title}</span>
-                  <span className={`category-chip ${task.category}`}>{task.category}</span>
-                  <span className={`priority-chip priority-${task.priority}`}>{task.priority}</span>
-                </label>)}
-              </div>
-              <div className="progress-wrap"><span>오늘 진행률</span><div className="progress-track"><div style={{ width: `${completion}%` }}/></div><strong>{completion}%</strong></div>
-            </Widget>
-          </div>
-
-          <div key="tasks" id="tasks">
-            <Widget name="Tasks" subtitle="분류별 할 일 · 작업 목록" editing={editing} action={
-              <button type="button" className="small-button" onClick={() => setShowForm(value => !value)}>+ 작업</button>
-            }>
-              <div className="filter-strip">
-                {(['전체', '이직', '공부', '프로젝트', '개인'] as const).map(item =>
-                  <button type="button" key={item} className={filter === item ? 'selected' : ''} onClick={() => setFilter(item)}>{item}</button>)}
-              </div>
-              {showForm && <form className="quick-add" onSubmit={addTask}>
-                <input aria-label="새 작업 제목" value={newTask} onChange={event => setNewTask(event.target.value)} placeholder="새 작업 내용을 입력하세요" maxLength={100} autoFocus/>
-                <button type="submit">추가</button>
-              </form>}
-              <div className="task-list">
-                {visibleTasks.map(task => <label key={task.id} className={`task-row ${task.done ? 'completed' : ''}`}>
-                  <input type="checkbox" checked={task.done} onChange={() => toggleTask(task.id)}/>
-                  <span className="task-row-main"><strong>{task.title}</strong><small>{task.category}</small></span>
-                  <span className={`priority-chip priority-${task.priority}`}>{task.priority}</span>
-                </label>)}
-                {visibleTasks.length === 0 && <p className="empty-hint">해당 분류의 작업이 없습니다.</p>}
-              </div>
-            </Widget>
-          </div>
-
-          <div key="upcoming" id="upcoming">
-            <Widget name="Upcoming" subtitle="다가오는 일정 · 주요 기한" editing={editing} action={<span className="count-pill">{events.length}건</span>}>
-              <div className="upcoming-list">
-                {events.map(event => <article className="upcoming-row" key={event.id}>
-                  <div className="event-date"><strong>{event.date.slice(5)}</strong><small>{event.date.slice(0, 4)}</small></div>
-                  <div className="event-details"><strong>{event.title}</strong><p>{event.detail}</p></div>
-                  <span className={`category-chip ${event.category}`}>{event.category}</span>
-                  <span className="dday-chip">{dDay(event.date)}</span>
-                </article>)}
-              </div>
-              <p className="event-footnote">* 위 일정은 레이아웃 확인을 위한 샘플 데이터입니다.</p>
-            </Widget>
-          </div>
-
-          <div key="notes" id="notes">
-            <Widget name="Notes" subtitle="하루 기록 · 자유 메모" editing={editing} action={<span className="autosave-label">● 이 브라우저에 자동 저장</span>}>
-              <textarea className="notes-input" aria-label="메모 입력" value={notes} onChange={event => setNotes(event.target.value)} placeholder="오늘의 기록을 작성해 보세요..." maxLength={10000}/>
-            </Widget>
-          </div>
-        </Grid>
-        <footer className="app-footer">Tempo — 사용자 정의 대시보드 프로토타입 · 데이터는 현재 브라우저에만 보관됩니다.</footer>
-      </main>
-    </div>
+      </>}
+      {page === '캘린더' && <Calendar memos={data.memos} onAdd={(date, content) => setData(current => ({ ...current, memos: [...current.memos, { id: newId(), date, content }] }))} onEdit={(id, content) => setData(current => ({ ...current, memos: current.memos.map(memo => memo.id === id ? { ...memo, content } : memo) }))} onDelete={id => setData(current => ({ ...current, memos: current.memos.filter(memo => memo.id !== id) }))}/>}
+      {page === '설정' && <section className="record-panel settings-panel"><header className="panel-heading"><h2>화면 설정</h2></header><div className="settings-body"><label htmlFor="default-tab">기록일지 시작 탭</label><select id="default-tab" value={data.defaultTab} onChange={e => { const next = e.target.value as Tab; setData(current => ({ ...current, defaultTab: next })); setTab(next); }}>{TABS.map(item => <option key={item}>{item}</option>)}</select><p>기록일지의 기본 탭을 변경합니다. 모든 기록은 현재 브라우저에 저장되며 아직 다른 기기와 동기화되지 않습니다.</p></div></section>}
+    </main>
   </div>;
 }
