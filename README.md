@@ -108,6 +108,22 @@ npm run dev
 
 브라우저에서 `http://localhost:5173` 접속합니다. 정적 빌드는 `npm run build`입니다.
 
+### Cloudflare Workers 배포
+
+프론트엔드의 `wrangler.jsonc`는 Vite 빌드 결과물(`dist`)을 정적 파일로 배포하도록 구성합니다. 별도의 Worker 서버 코드는 필요하지 않습니다.
+
+| 설정 | 값 |
+|---|---|
+| Worker 이름 | tempo |
+| 프로덕션 분기 | main |
+| 루트 디렉터리 | /frontend |
+| 빌드 명령 | npm run build |
+| 배포 명령 | npx wrangler deploy |
+
+로컬에서 배포할 경우 `frontend`에서 `npm install`, `npm run build`, `npm run deploy`를 실행합니다. 배포에는 Cloudflare 계정 인증이 필요합니다.
+
+> 배포 설정을 추가했으며 실제 Cloudflare 재배포 및 브라우저 실행 여부는 별도로 확인해야 합니다. npm 레지스트리 DNS 연결 실패로 이번 변경의 의존성 설치, 잠금 파일 생성 및 빌드는 미검증입니다.
+
 ### 프론트엔드 파일 구성
 
 ```text
