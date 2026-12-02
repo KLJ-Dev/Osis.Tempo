@@ -129,7 +129,7 @@ function RecordGrid({ kind, rows, onAdd, onPatch, onDelete }: {
           </tr>)}
           {!rows.length && !draft && <tr><td colSpan={columns.length} className="empty-cell">등록된 기록이 없습니다.</td></tr>}
           {draft && <tr className="draft-row">{columns.map(column => <td key={column}>{cell(draft, column, patch => setDraft(current => current ? { ...current, ...patch } : null), true)}</td>)}</tr>}
-          {!draft && <tr className="add-row"><td colSpan={columns.length}><button type="button" className="add-record" onClick={startAdd}>＋ 레코드 추가</button></td></tr>}
+          {!draft && <tr className="add-row"><td colSpan={columns.length}><button type="button" className="add-record" onClick={startAdd}>＋ 추가</button></td></tr>}
         </tbody>
       </table>
     </div>
@@ -244,8 +244,8 @@ export default function App() {
   const todayLabel = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date());
   return <div className="app-shell">
     <header className="topbar">
-      <button className="menu-toggle" aria-label="메뉴 열기" aria-expanded={menuOpen} aria-controls="side-menu" onClick={() => setMenuOpen(true)}>☰</button>
-      <button className="brand" onClick={() => setPage('기록일지')}><span className="brand-symbol">◩</span>Tempo</button>
+      <button className="menu-toggle" aria-label={menuOpen ? '메뉴 닫기' : '메뉴 열기'} aria-expanded={menuOpen} aria-controls="side-menu" onClick={() => setMenuOpen(open => !open)}>{menuOpen ? '×' : '☰'}</button>
+      <button className="brand" onClick={() => { setPage('기록일지'); setMenuOpen(false); }}><span className="brand-symbol">◩</span>Tempo</button>
       <span className="topbar-divider"/><span className="page-label">{page}</span><span className="topbar-date">{todayLabel}</span>
     </header>
     {menuOpen && <><button className="menu-backdrop" aria-label="메뉴 닫기" onClick={() => setMenuOpen(false)}/><aside id="side-menu" className="sidebar" aria-label="메인 메뉴"><div className="sidebar-heading"><strong>Tempo</strong><button className="menu-toggle" aria-label="메뉴 닫기" onClick={() => setMenuOpen(false)}>×</button></div><nav>{PAGES.map((item, index) => <button key={item} className={'nav-link ' + (page === item ? 'active' : '')} aria-current={page === item ? 'page' : undefined} onClick={() => { setPage(item); setMenuOpen(false); }}><span aria-hidden="true">{['▦', '▣', '⚙'][index]}</span>{item}</button>)}</nav></aside></>}
@@ -254,8 +254,8 @@ export default function App() {
       {page === '기록일지' && <>
         <nav className="tabs" aria-label="기록일지 탭">{TABS.map(item => <button key={item} aria-pressed={tab === item} className={tab === item ? 'active' : ''} onClick={() => setTab(item)}>{item}</button>)}</nav>
         <div className={'record-layout ' + (tab === '전체' ? 'overview' : 'single')}>
-          {(tab === '전체' || tab === 'Task') && grid('task')}
           {(tab === '전체' || tab === 'Today') && grid('today')}
+          {(tab === '전체' || tab === 'Task') && grid('task')}
           {(tab === '전체' || tab === 'Upcoming') && grid('upcoming')}
         </div>
       </>}
