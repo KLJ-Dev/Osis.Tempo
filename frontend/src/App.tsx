@@ -125,7 +125,7 @@ function RecordGrid({ kind, rows, onAdd, onPatch, onDelete }: {
         <tbody>
           {sorted.map(row => <tr key={row.id} className={selected === row.id ? 'selected-row' : ''} onClick={() => setSelected(row.id)} onFocusCapture={() => setSelected(row.id)}>
             {columns.map(column => <td key={column}>{cell(row, column, patch => onPatch(row.id, patch))}</td>)}
-            {editing && <td className="delete-cell"><button type="button" className="row-delete" aria-label={(row.content || TITLES[kind]) + ' 삭제'} title="삭제" onClick={event => { event.stopPropagation(); if (window.confirm('이 레코드를 삭제하시겠습니까?')) { onDelete(row.id); setSelected(null); } }}>−</button></td>}
+            {editing && <td className="delete-cell"><button type="button" className="row-delete" aria-label={(row.content || TITLES[kind]) + ' 삭제'} title="삭제" onClick={event => { event.stopPropagation(); onDelete(row.id); setSelected(null); }}>−</button></td>}
           </tr>)}
           {!rows.length && !draft && <tr><td colSpan={columnCount} className="empty-cell">등록된 기록이 없습니다.</td></tr>}
           {draft && <tr className="draft-row">{columns.map(column => <td key={column}>{cell(draft, column, patch => setDraft(current => current ? { ...current, ...patch } : null), true)}</td>)}{editing && <td className="delete-cell"/>}</tr>}
@@ -254,8 +254,8 @@ export default function App() {
       {page === '기록일지' && <>
         <nav className="tabs" aria-label="기록일지 탭">{TABS.map(item => <button key={item} aria-pressed={tab === item} className={tab === item ? 'active' : ''} onClick={() => setTab(item)}>{item}</button>)}</nav>
         <div className={'record-layout ' + (tab === '전체' ? 'overview' : 'single')}>
-          {(tab === '전체' || tab === 'Today') && grid('today')}
           {(tab === '전체' || tab === 'Task') && grid('task')}
+          {(tab === '전체' || tab === 'Today') && grid('today')}
           {(tab === '전체' || tab === 'Upcoming') && grid('upcoming')}
         </div>
       </>}
