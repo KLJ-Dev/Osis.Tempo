@@ -10,7 +10,7 @@ button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .45; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #4d8cdd; outline-offset: 2px; }
 .app-shell { min-height: 100vh; }
-.topbar { height: 60px; display: flex; align-items: center; gap: 15px; padding: 0 24px; background: #173b63; color: #e8f2ff; }
+.topbar { position: relative; z-index: 22; height: 60px; display: flex; align-items: center; gap: 15px; padding: 0 24px; background: #173b63; color: #e8f2ff; }
 .menu-toggle { border: 0; background: transparent; color: inherit; font-size: 23px; padding: 5px 9px; border-radius: 6px; }
 .menu-toggle:hover { background: #ffffff20; }
 .brand { display: flex; gap: 9px; align-items: center; padding: 0; border: 0; background: transparent; color: #fff; font-size: 22px; font-weight: 750; letter-spacing: -.7px; }
@@ -18,8 +18,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .topbar-divider { height: 22px; width: 1px; background: #ffffff35; }
 .page-label { font-size: 13px; }
 .topbar-date { margin-left: auto; font-size: 12px; color: #c9daf2; white-space: nowrap; }
-.menu-backdrop { position: fixed; inset: 0; z-index: 20; border: 0; background: #10253e55; }
-.sidebar { position: fixed; inset: 0 auto 0 0; width: min(260px, 86vw); padding: 15px; background: #fff; z-index: 21; box-shadow: 12px 0 48px #152e4d30; }
+.menu-backdrop { position: fixed; inset: 60px 0 0; z-index: 20; border: 0; background: #10253e55; }
+.sidebar { position: fixed; inset: 60px auto 0 0; overflow-y: auto; width: min(260px, 86vw); padding: 15px; background: #fff; z-index: 21; box-shadow: 12px 0 48px #152e4d30; }
 .sidebar-heading { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 24px; color: #173b63; font-size: 22px; }
 .sidebar-heading .menu-toggle:hover { background: #edf3fc; }
 .sidebar nav { display: grid; gap: 7px; }
@@ -35,7 +35,7 @@ h1 { font-size: 25px; font-weight: 750; letter-spacing: -.7px; margin: 0; color:
 .tabs button { flex: 1; padding: 10px 8px; background: transparent; border: 0; border-radius: 6px; color: #63758c; font-weight: 600; }
 .tabs button.active { background: white; color: #1d5ea8; box-shadow: 0 1px 4px #173b631a; }
 .record-layout { display: grid; gap: 17px; align-items: start; }
-.record-layout.overview { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.record-layout.overview { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 .record-layout.overview .panel-upcoming { grid-column: 1 / -1; }
 .record-layout.single { grid-template-columns: minmax(0, 1fr); }
 .record-panel { background: #fff; min-width: 0; border: 1px solid #dae3ef; border-radius: 10px; box-shadow: 0 3px 12px #203e6009; overflow: hidden; }
@@ -126,6 +126,7 @@ h1 { font-size: 25px; font-weight: 750; letter-spacing: -.7px; margin: 0; color:
 }
 @media (max-width: 600px) {
   .topbar { padding: 0 12px; gap: 9px; height: 54px; }
+  .menu-backdrop, .sidebar { top: 54px; }
   .brand { font-size: 19px; }
   .brand-symbol { width: 26px; height: 26px; }
   .topbar-date { display: none; }
