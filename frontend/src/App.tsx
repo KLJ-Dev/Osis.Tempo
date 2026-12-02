@@ -83,12 +83,13 @@ function RecordGrid({ kind, rows, onAdd, onPatch, onDelete }: {
   kind: Kind; rows: Entry[]; onAdd: (draft: Draft) => void;
   onPatch: (id: string, patch: Partial<Draft>) => void; onDelete: (id: string) => void;
 }) {
+  const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [sort, setSort] = useState<{ column: Column; ascending: boolean } | null>(null);
   const columns = COLUMNS[kind];
   const sorted = sort ? [...rows].sort((a, b) => compare(a, b, sort.column) * (sort.ascending ? 1 : -1)) : rows;
-  const hasSelection = rows.some(row => row.id === selected);
+  const columnCount = columns.length + (editing ? 1 : 0);
   const count = rows.filter(row => 'completed' in row && row.completed).length;
   const formId = 'add-' + kind;
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -113,23 +114,22 @@ function RecordGrid({ kind, rows, onAdd, onPatch, onDelete }: {
     <header className="panel-heading">
       <div><h2>{TITLES[kind]}</h2><span className="record-count">{kind === 'upcoming' ? rows.length + '건' : count + ' / ' + rows.length + ' 완료'}</span></div>
       <div className="panel-actions">
-        <button className="button secondary danger" disabled={!hasSelection} onClick={() => {
-          if (selected && window.confirm('선택한 레코드를 삭제하시겠습니까?')) { onDelete(selected); setSelected(null); }
-        }}>삭제</button>
+        <button type="button" className={'button ' + (editing ? 'primary' : 'secondary')} aria-pressed={editing} onClick={() => { setEditing(value => !value); setSelected(null); }}>{editing ? '완료' : '편집'}</button>
       </div>
     </header>
     <form id={formId} onSubmit={saveDraft}/>
     <div className="table-scroll" ref={scrollRef}>
-      <table className="record-table">
-        <colgroup>{columns.map(column => <col key={column} className={'col-' + column}/>)}</colgroup>
-        <thead><tr>{columns.map(column => <th key={column} scope="col" aria-sort={sort?.column === column ? (sort.ascending ? 'ascending' : 'descending') : 'none'}><button onClick={() => setSort(current => ({ column, ascending: current?.column === column ? !current.ascending : true }))}>{LABELS[column]}{sort?.column === column && <span aria-hidden="true">{sort.ascending ? ' ↑' : ' ↓'}</span>}</button></th>)}</tr></thead>
+      <table className={'record-table' + (editing ? ' editing' : '')}>
+        <colgroup>{columns.map(column => <col key={column} className={'col-' + column}/>)}{editing && <col className="col-delete"/>}</colgroup>
+        <thead><tr>{columns.map(column => <th key={column} scope="col" aria-sort={sort?.column === column ? (sort.ascending ? 'ascending' : 'descending') : 'none'}><button onClick={() => setSort(current => ({ column, ascending: current?.column === column ? !current.ascending : true }))}>{LABELS[column]}{sort?.column === column && <span aria-hidden="true">{sort.ascending ? ' ↑' : ' ↓'}</span>}</button></th>)}{editing && <th scope="col" className="delete-cell" aria-label="삭제"/>}</tr></thead>
         <tbody>
           {sorted.map(row => <tr key={row.id} className={selected === row.id ? 'selected-row' : ''} onClick={() => setSelected(row.id)} onFocusCapture={() => setSelected(row.id)}>
             {columns.map(column => <td key={column}>{cell(row, column, patch => onPatch(row.id, patch))}</td>)}
+            {editing && <td className="delete-cell"><button type="button" className="row-delete" aria-label={(row.content || TITLES[kind]) + ' 삭제'} title="삭제" onClick={event => { event.stopPropagation(); if (window.confirm('이 레코드를 삭제하시겠습니까?')) { onDelete(row.id); setSelected(null); } }}>−</button></td>}
           </tr>)}
-          {!rows.length && !draft && <tr><td colSpan={columns.length} className="empty-cell">등록된 기록이 없습니다.</td></tr>}
-          {draft && <tr className="draft-row">{columns.map(column => <td key={column}>{cell(draft, column, patch => setDraft(current => current ? { ...current, ...patch } : null), true)}</td>)}</tr>}
-          {!draft && <tr className="add-row"><td colSpan={columns.length}><button type="button" className="add-record" onClick={startAdd}>＋ 추가</button></td></tr>}
+          {!rows.length && !draft && <tr><td colSpan={columnCount} className="empty-cell">등록된 기록이 없습니다.</td></tr>}
+          {draft && <tr className="draft-row">{columns.map(column => <td key={column}>{cell(draft, column, patch => setDraft(current => current ? { ...current, ...patch } : null), true)}</td>)}{editing && <td className="delete-cell"/>}</tr>}
+          {!draft && <tr className="add-row"><td colSpan={columnCount}><button type="button" className="add-record" onClick={startAdd}>＋ 추가</button></td></tr>}
         </tbody>
       </table>
     </div>
