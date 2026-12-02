@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 type Priority = '상' | '중' | '하';
 type Tab = '전체' | 'Today' | 'Task' | 'Upcoming';
@@ -91,6 +91,10 @@ function RecordGrid({ kind, rows, onAdd, onPatch, onDelete }: {
   const hasSelection = rows.some(row => row.id === selected);
   const count = rows.filter(row => 'completed' in row && row.completed).length;
   const formId = 'add-' + kind;
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (draft && scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+  }, [draft !== null]);
   function startAdd() { setDraft({ ...EMPTY_DRAFT }); setSelected(null); }
   function saveDraft(event: FormEvent) {
     event.preventDefault();
@@ -112,11 +116,10 @@ function RecordGrid({ kind, rows, onAdd, onPatch, onDelete }: {
         <button className="button secondary danger" disabled={!hasSelection} onClick={() => {
           if (selected && window.confirm('선택한 레코드를 삭제하시겠습니까?')) { onDelete(selected); setSelected(null); }
         }}>삭제</button>
-        <button className="button primary" disabled={draft !== null} onClick={startAdd}>＋ 추가</button>
       </div>
     </header>
     <form id={formId} onSubmit={saveDraft}/>
-    <div className="table-scroll">
+    <div className="table-scroll" ref={scrollRef}>
       <table className="record-table">
         <colgroup>{columns.map(column => <col key={column} className={'col-' + column}/>)}</colgroup>
         <thead><tr>{columns.map(column => <th key={column} scope="col" aria-sort={sort?.column === column ? (sort.ascending ? 'ascending' : 'descending') : 'none'}><button onClick={() => setSort(current => ({ column, ascending: current?.column === column ? !current.ascending : true }))}>{LABELS[column]}{sort?.column === column && <span aria-hidden="true">{sort.ascending ? ' ↑' : ' ↓'}</span>}</button></th>)}</tr></thead>
@@ -126,6 +129,7 @@ function RecordGrid({ kind, rows, onAdd, onPatch, onDelete }: {
           </tr>)}
           {!rows.length && !draft && <tr><td colSpan={columns.length} className="empty-cell">등록된 기록이 없습니다.</td></tr>}
           {draft && <tr className="draft-row">{columns.map(column => <td key={column}>{cell(draft, column, patch => setDraft(current => current ? { ...current, ...patch } : null), true)}</td>)}</tr>}
+          {!draft && <tr className="add-row"><td colSpan={columns.length}><button type="button" className="add-record" onClick={startAdd}>＋ 레코드 추가</button></td></tr>}
         </tbody>
       </table>
     </div>
@@ -139,34 +143,63 @@ function Calendar({ memos, onAdd, onEdit, onDelete }: {
 }) {
   const now = new Date();
   const [month, setMonth] = useState(() => new Date(now.getFullYear(), now.getMonth(), 1));
-  const [selected, setSelected] = useState(() => dateKey(now));
-  const [draft, setDraft] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [editor, setEditor] = useState<{ id: string | null; content: string } | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const today = dateKey(now);
   const firstDay = month.getDay();
   const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const cellCount = Math.ceil((firstDay + days) / 7) * 7;
   const cells = Array.from({ length: cellCount }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i - firstDay + 1));
   const selectedMemos = memos.filter(memo => memo.date === selected);
-  function move(delta: number) { const next = new Date(month.getFullYear(), month.getMonth() + delta, 1); setMonth(next); setSelected(dateKey(next)); setDraft(''); }
-  function choose(date: Date) { setSelected(dateKey(date)); setDraft(''); if (date.getMonth() !== month.getMonth() || date.getFullYear() !== month.getFullYear()) setMonth(new Date(date.getFullYear(), date.getMonth(), 1)); }
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (selected !== null && dialog && !dialog.open) dialog.showModal();
+    if (selected === null && dialog?.open) dialog.close();
+  }, [selected]);
+  function close() { setSelected(null); setEditor(null); }
+  function move(delta: number) { setMonth(current => new Date(current.getFullYear(), current.getMonth() + delta, 1)); close(); }
+  function choose(date: Date) {
+    setSelected(dateKey(date)); setEditor(null);
+    if (date.getMonth() !== month.getMonth() || date.getFullYear() !== month.getFullYear()) setMonth(new Date(date.getFullYear(), date.getMonth(), 1));
+  }
+  function saveMemo(event: FormEvent) {
+    event.preventDefault();
+    if (!editor || !selected || !editor.content.trim()) return;
+    if (editor.id === null) onAdd(selected, editor.content.trim());
+    else onEdit(editor.id, editor.content.trim());
+    setEditor(null);
+  }
   return <div className="calendar-layout">
     <section className="record-panel calendar-panel">
-      <header className="panel-heading calendar-heading"><div><button className="button secondary" aria-label="이전 달" onClick={() => move(-1)}>‹</button><h2>{month.getFullYear()}년 {month.getMonth() + 1}월</h2><button className="button secondary" aria-label="다음 달" onClick={() => move(1)}>›</button></div><button className="button secondary" onClick={() => choose(new Date())}>오늘</button></header>
+      <header className="panel-heading calendar-heading"><div><button className="button secondary" aria-label="이전 달" onClick={() => move(-1)}>‹</button><h2>{month.getFullYear()}년 {month.getMonth() + 1}월</h2><button className="button secondary" aria-label="다음 달" onClick={() => move(1)}>›</button></div><button className="button secondary" onClick={() => { const date = new Date(); setMonth(new Date(date.getFullYear(), date.getMonth(), 1)); close(); }}>오늘</button></header>
       <div className="calendar-grid">
         {['일', '월', '화', '수', '목', '금', '토'].map((day, index) => <div className={'weekday weekday-' + index} key={day}>{day}</div>)}
-        {cells.map(date => { const key = dateKey(date); const list = memos.filter(memo => memo.date === key); return <button type="button" key={key} aria-label={key + ' 메모 ' + list.length + '개'} aria-pressed={selected === key} className={['calendar-day', date.getMonth() !== month.getMonth() ? 'outside' : '', key === today ? 'current-day' : '', key === selected ? 'active-day' : ''].join(' ')} onClick={() => choose(date)}><span className="day-number">{date.getDate()}</span>{list.slice(0, 2).map(memo => <span key={memo.id} className="calendar-memo-preview">{memo.content || '메모'}</span>)}{list.length > 2 && <span className="more-memos">+{list.length - 2}개</span>}</button>; })}
+        {cells.map(date => {
+          const key = dateKey(date);
+          const list = memos.filter(memo => memo.date === key);
+          return <button type="button" key={key} aria-label={key + ' 메모 ' + list.length + '개'} aria-pressed={selected === key} className={['calendar-day', date.getMonth() !== month.getMonth() ? 'outside' : '', key === today ? 'current-day' : '', key === selected ? 'active-day' : ''].join(' ')} onClick={() => choose(date)}>
+            <span className="day-number">{date.getDate()}</span>
+            <span className="memo-dots" aria-hidden="true">{list.map(memo => <span key={memo.id} className="memo-dot"/>)}</span>
+          </button>;
+        })}
       </div>
     </section>
-    <section className="record-panel memo-panel">
-      <header className="panel-heading"><div><h2>{selected}</h2><span className="record-count">메모 {selectedMemos.length}건</span></div></header>
-      <div className="memo-body">
-        {selectedMemos.map(memo => <div className="memo-card" key={memo.id}><textarea aria-label={selected + ' 메모 수정'} value={memo.content} onChange={e => onEdit(memo.id, e.target.value)}/><button className="button secondary danger" onClick={() => { if (window.confirm('메모를 삭제하시겠습니까?')) onDelete(memo.id); }}>삭제</button></div>)}
-        {!selectedMemos.length && <p className="empty-hint">이 날짜에 등록된 메모가 없습니다.</p>}
-        <form className="memo-form" onSubmit={e => { e.preventDefault(); if (draft.trim()) { onAdd(selected, draft.trim()); setDraft(''); } }}>
-          <label htmlFor="new-memo">새 메모</label><textarea id="new-memo" value={draft} onChange={e => setDraft(e.target.value)} placeholder="메모를 입력하세요." required/><button className="button primary" disabled={!draft.trim()} type="submit">＋ 메모 추가</button>
-        </form>
-      </div>
-    </section>
+    <dialog ref={dialogRef} className="memo-dialog" aria-labelledby="memo-dialog-title" onCancel={e => { e.preventDefault(); close(); }} onClose={close} onClick={e => { if (e.target === e.currentTarget) close(); }}>
+      {selected !== null && <section className="memo-dialog-inner">
+        <header className="panel-heading"><div><h2 id="memo-dialog-title">{selected}</h2><span className="record-count">메모 {selectedMemos.length}건</span></div><button type="button" className="button secondary" aria-label="닫기" onClick={close}>×</button></header>
+        <div className="memo-body">
+          {selectedMemos.map(memo => <div className="memo-card" key={memo.id}><p>{memo.content}</p><div className="memo-actions"><button type="button" className="button secondary" onClick={() => setEditor({ id: memo.id, content: memo.content })}>수정</button><button type="button" className="button secondary danger" onClick={() => { if (window.confirm('메모를 삭제하시겠습니까?')) { onDelete(memo.id); if (editor?.id === memo.id) setEditor(null); } }}>삭제</button></div></div>)}
+          {!selectedMemos.length && <p className="empty-hint">등록된 메모가 없습니다.</p>}
+          {editor === null ? <button type="button" className="button primary memo-add" onClick={() => setEditor({ id: null, content: '' })}>＋ 메모 추가</button> :
+            <form className="memo-form" onSubmit={saveMemo}>
+              <label htmlFor="memo-content">{editor.id === null ? '새 메모' : '메모 수정'}</label>
+              <textarea id="memo-content" autoFocus value={editor.content} onChange={e => setEditor(current => current ? { ...current, content: e.target.value } : null)} placeholder="메모를 입력하세요." required/>
+              <div className="memo-actions"><button type="button" className="button secondary" onClick={() => setEditor(null)}>취소</button><button className="button primary" disabled={!editor.content.trim()} type="submit">저장</button></div>
+            </form>}
+        </div>
+      </section>}
+    </dialog>
   </div>;
 }
 
