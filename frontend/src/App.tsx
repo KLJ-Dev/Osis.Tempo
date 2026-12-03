@@ -209,6 +209,16 @@ export default function App() {
   const [tab, setTab] = useState<Tab>(() => data.defaultTab);
   const [menuOpen, setMenuOpen] = useState(false);
   const [storageError, setStorageError] = useState(false);
+  const [currentDate, setCurrentDate] = useState(() => new Date());
+  useEffect(() => {
+    const refresh = () => setCurrentDate(previous => {
+      const now = new Date();
+      return dateKey(previous) === dateKey(now) ? previous : now;
+    });
+    const timer = window.setInterval(refresh, 1000);
+    window.addEventListener('focus', refresh);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); };
+  }, []);
   useEffect(() => {
     try { localStorage.setItem(STORAGE, JSON.stringify(data)); setStorageError(false); }
     catch { setStorageError(true); }
@@ -241,16 +251,18 @@ export default function App() {
   function grid(kind: Kind) {
     return <RecordGrid key={kind} kind={kind} rows={data[kind]} onAdd={draft => add(kind, draft)} onPatch={(id, change) => patch(kind, id, change)} onDelete={id => remove(kind, id)}/>;
   }
-  const todayLabel = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date());
+  const todayLabel = `${currentDate.getFullYear()}년 ${currentDate.getMonth() + 1}월 ${currentDate.getDate()}일`;
+  const weekdayLabel = new Intl.DateTimeFormat('ko-KR', { weekday: 'long' }).format(currentDate);
   return <div className="app-shell">
     <header className="topbar">
       <button className="menu-toggle" aria-label={menuOpen ? '메뉴 닫기' : '메뉴 열기'} aria-expanded={menuOpen} aria-controls="side-menu" onClick={() => setMenuOpen(open => !open)}>{menuOpen ? '×' : '☰'}</button>
       <button className="brand" onClick={() => { setPage('기록일지'); setMenuOpen(false); }}><span className="brand-symbol">◩</span>Tempo</button>
-      <span className="topbar-divider"/><span className="page-label">{page}</span><span className="topbar-date">{todayLabel}</span>
+      <span className="topbar-divider"/><span className="page-label">{page}</span>
     </header>
     {menuOpen && <><button className="menu-backdrop" aria-label="메뉴 닫기" onClick={() => setMenuOpen(false)}/><aside id="side-menu" className="sidebar" aria-label="메인 메뉴"><div className="sidebar-heading"><strong>Tempo</strong><button className="menu-toggle" aria-label="메뉴 닫기" onClick={() => setMenuOpen(false)}>×</button></div><nav>{PAGES.map((item, index) => <button key={item} className={'nav-link ' + (page === item ? 'active' : '')} aria-current={page === item ? 'page' : undefined} onClick={() => { setPage(item); setMenuOpen(false); }}><span aria-hidden="true">{['▦', '▣', '⚙'][index]}</span>{item}</button>)}</nav></aside></>}
     <main className="main-content">
-      <div className="page-heading"><h1>{page}</h1><span className={storageError ? 'storage-warning' : 'storage-label'} role="status">{storageError ? '브라우저 저장 실패 · 현재 화면에만 유지됩니다.' : '이 브라우저에 자동 저장'}</span></div>
+      <div className="date-heading"><time className="current-date" dateTime={dateKey(currentDate)}><span>{todayLabel}</span><span className="current-weekday">{weekdayLabel}</span></time></div>
+      <div className="page-heading"><h1>{page}</h1>{storageError && <span className="storage-warning" role="status">브라우저 저장 실패 · 현재 화면에만 유지됩니다.</span>}</div>
       {page === '기록일지' && <>
         <nav className="tabs" aria-label="기록일지 탭">{TABS.map(item => <button key={item} aria-pressed={tab === item} className={tab === item ? 'active' : ''} onClick={() => setTab(item)}>{item}</button>)}</nav>
         <div className={'record-layout ' + (tab === '전체' ? 'overview' : 'single')}>
