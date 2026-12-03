@@ -2,20 +2,20 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 type Priority = '상' | '중' | '하';
 type Tab = '전체' | 'Today' | 'Task' | 'Upcoming';
-type Page = '기록일지' | '캘린더' | '설정';
+type Page = '기록일지' | '캘린더' | '설정' | '개인정보' | '로그인';
 type Kind = 'task' | 'today' | 'upcoming';
-type RecordBase = { id: string; priority: Priority; content: string; note: string };
+type RecordBase = { id: string; priority: Priority; content: string; note: string; taskId?: string; date?: string };
 export type Task = RecordBase & { completed: boolean; dueDate: string };
 export type Today = RecordBase & { completed: boolean };
 export type Upcoming = RecordBase & { dueDate: string };
 type Entry = Task | Today | Upcoming;
 type Draft = Omit<Task, 'id'>;
 type Memo = { id: string; date: string; content: string };
-type Store = { task: Task[]; today: Today[]; upcoming: Upcoming[]; memos: Memo[]; defaultTab: Tab };
+type Store = { task: Task[]; today: Today[]; upcoming: Upcoming[]; memos: Memo[]; defaultTab: Tab; profile?: { name: string; email: string } };
 type Column = 'completed' | 'priority' | 'dueDate' | 'content' | 'note';
 
 const TABS: Tab[] = ['전체', 'Today', 'Task', 'Upcoming'];
-const PAGES: Page[] = ['기록일지', '캘린더', '설정'];
+const PAGES: Page[] = ['기록일지', '캘린더'];
 const TITLES: Record<Kind, string> = { task: 'Task', today: 'Today', upcoming: 'Upcoming' };
 const LABELS: Record<Column, string> = { completed: '완료', priority: '중요도', dueDate: '기한', content: '내용', note: '비고' };
 const COLUMNS: Record<Kind, Column[]> = {
@@ -42,7 +42,7 @@ function priority(value: unknown): Priority { return value === '상' || value ==
 function string(value: unknown): string { return typeof value === 'string' ? value : ''; }
 function base(value: unknown): RecordBase {
   const row = object(value);
-  return { id: string(row.id) || newId(), priority: priority(row.priority), content: string(row.content), note: string(row.note) };
+  return { id: string(row.id) || newId(), priority: priority(row.priority), content: string(row.content), note: string(row.note), taskId: string(row.taskId) || undefined, date: string(row.date) || undefined };
 }
 function array(value: unknown): unknown[] { return Array.isArray(value) ? value : []; }
 function loadStore(): Store {
@@ -51,9 +51,10 @@ function loadStore(): Store {
     const s = object(saved);
     return {
       task: array(s.task).map(row => ({ ...base(row), completed: object(row).completed === true, dueDate: string(object(row).dueDate) })),
-      today: array(s.today).map(row => ({ ...base(row), completed: object(row).completed === true })),
+      today: array(s.today).map(row => ({ ...base(row), date: string(object(row).date) || dateKey(new Date()), completed: object(row).completed === true })),
       upcoming: array(s.upcoming).map(row => ({ ...base(row), dueDate: string(object(row).dueDate) })),
       memos: array(s.memos).map(value => { const m = object(value); return { id: string(m.id) || newId(), date: string(m.date), content: string(m.content) }; }).filter(m => /^\d{4}-\d{2}-\d{2}$/.test(m.date)),
+      profile: { name: string(object(s.profile).name), email: string(object(s.profile).email) },
       defaultTab: TABS.includes(s.defaultTab as Tab) ? s.defaultTab as Tab : '전체',
     };
   }
@@ -79,8 +80,8 @@ function compare(a: Entry, b: Entry, column: Column) {
   return typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'ko');
 }
 
-function RecordGrid({ kind, rows, onAdd, onPatch, onDelete }: {
-  kind: Kind; rows: Entry[]; onAdd: (draft: Draft) => void;
+function RecordGrid({ kind, rows, tasks, activeTask, onAdd, onPatch, onDelete }: {
+  kind: Kind; rows: Entry[]; tasks: Task[]; activeTask: string | null; onAdd: (draft: Draft) => void;
   onPatch: (id: string, patch: Partial<Draft>) => void; onDelete: (id: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -96,7 +97,7 @@ function RecordGrid({ kind, rows, onAdd, onPatch, onDelete }: {
   useEffect(() => {
     if (draft && scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [draft !== null]);
-  function startAdd() { setDraft({ ...EMPTY_DRAFT }); setSelected(null); }
+  function startAdd() { setDraft({ ...EMPTY_DRAFT, taskId: activeTask || undefined }); setSelected(null); }
   function saveDraft(event: FormEvent) {
     event.preventDefault();
     if (!draft || !draft.content.trim()) return;
@@ -108,7 +109,8 @@ function RecordGrid({ kind, rows, onAdd, onPatch, onDelete }: {
     if (column === 'completed') return <input aria-label={label} type="checkbox" checked={'completed' in row && row.completed} onChange={e => change({ completed: e.target.checked })}/>;
     if (column === 'priority') return <select aria-label={label} className={'priority priority-' + row.priority} value={row.priority} onChange={e => change({ priority: priority(e.target.value) })}><option>상</option><option>중</option><option>하</option></select>;
     if (column === 'dueDate') return <input aria-label={label} type="date" value={'dueDate' in row ? row.dueDate : ''} onChange={e => change({ dueDate: e.target.value })}/>;
-    return <input aria-label={label} className={column === 'content' && 'completed' in row && row.completed ? 'completed-text' : ''} value={row[column]} placeholder={isDraft ? (column === 'content' ? '내용 입력' : '비고 입력') : ''} required={isDraft && column === 'content'} form={isDraft ? formId : undefined} autoFocus={isDraft && column === 'content'} onChange={e => change({ [column]: e.target.value })}/>;
+    const field = <input aria-label={label} className={column === 'content' && 'completed' in row && row.completed ? 'completed-text' : ''} value={row[column]} placeholder={isDraft ? (column === 'content' ? '내용 입력' : '비고 입력') : ''} required={isDraft && column === 'content'} form={isDraft ? formId : undefined} autoFocus={isDraft && column === 'content'} onChange={e => change({ [column]: e.target.value })}/>;
+    return column === 'content' && kind !== 'task' ? <div className="linked-content">{field}<select aria-label="연결 Task" value={row.taskId || ''} onChange={e => change({ taskId: e.target.value || undefined })}><option value="">독립 업무</option>{tasks.map(task => <option key={task.id} value={task.id}>{task.content}</option>)}</select></div> : field;
   }
   return <section className={'record-panel panel-' + kind}>
     <header className="panel-heading">
@@ -137,8 +139,8 @@ function RecordGrid({ kind, rows, onAdd, onPatch, onDelete }: {
   </section>;
 }
 
-function Calendar({ memos, onAdd, onEdit, onDelete }: {
-  memos: Memo[]; onAdd: (date: string, content: string) => void;
+function Calendar({ memos, records, compact = false, onAdd, onEdit, onDelete }: {
+  memos: Memo[]; records: Store; compact?: boolean; onAdd: (date: string, content: string) => void;
   onEdit: (id: string, content: string) => void; onDelete: (id: string) => void;
 }) {
   const now = new Date();
@@ -170,7 +172,7 @@ function Calendar({ memos, onAdd, onEdit, onDelete }: {
     else onEdit(editor.id, editor.content.trim());
     setEditor(null);
   }
-  return <div className="calendar-layout">
+  return <div className={compact ? "mini-calendar calendar-layout" : "calendar-layout"}>
     <section className="record-panel calendar-panel">
       <header className="panel-heading calendar-heading"><div><button className="button secondary" aria-label="이전 달" onClick={() => move(-1)}>‹</button><h2>{month.getFullYear()}년 {month.getMonth() + 1}월</h2><button className="button secondary" aria-label="다음 달" onClick={() => move(1)}>›</button></div><button className="button secondary" onClick={() => { const date = new Date(); setMonth(new Date(date.getFullYear(), date.getMonth(), 1)); close(); }}>오늘</button></header>
       <div className="calendar-grid">
@@ -191,6 +193,7 @@ function Calendar({ memos, onAdd, onEdit, onDelete }: {
         <div className="memo-body">
           {selectedMemos.map(memo => <div className="memo-card" key={memo.id}><p>{memo.content}</p><div className="memo-actions"><button type="button" className="button secondary" onClick={() => setEditor({ id: memo.id, content: memo.content })}>수정</button><button type="button" className="button secondary danger" onClick={() => { if (window.confirm('메모를 삭제하시겠습니까?')) { onDelete(memo.id); if (editor?.id === memo.id) setEditor(null); } }}>삭제</button></div></div>)}
           {!selectedMemos.length && <p className="empty-hint">등록된 메모가 없습니다.</p>}
+          <div className="day-linked"><strong>연결된 업무</strong>{[...records.today.filter(row => row.date === selected), ...records.task.filter(row => row.dueDate === selected), ...records.upcoming.filter(row => row.dueDate === selected)].map(row => <p key={row.id}>{"completed" in row && row.completed ? "✓ " : "· "}{row.content}</p>)}</div>
           {editor === null ? <button type="button" className="button primary memo-add" onClick={() => setEditor({ id: null, content: '' })}>＋ 메모 추가</button> :
             <form className="memo-form" onSubmit={saveMemo}>
               <label htmlFor="memo-content">{editor.id === null ? '새 메모' : '메모 수정'}</label>
@@ -208,6 +211,10 @@ export default function App() {
   const [page, setPage] = useState<Page>('기록일지');
   const [tab, setTab] = useState<Tab>(() => data.defaultTab);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [activeTask, setActiveTask] = useState<string | null>(null);
+  const [taskName, setTaskName] = useState('');
+  const [addingTask, setAddingTask] = useState(false);
   const [storageError, setStorageError] = useState(false);
   const [currentDate, setCurrentDate] = useState(() => new Date());
   useEffect(() => {
@@ -231,7 +238,7 @@ export default function App() {
   }, [menuOpen]);
 
   function add(kind: Kind, draft: Draft) {
-    const row: RecordBase = { id: newId(), priority: draft.priority, content: draft.content, note: draft.note };
+    const row: RecordBase = { id: newId(), priority: draft.priority, content: draft.content, note: draft.note, taskId: kind === 'task' ? undefined : draft.taskId, date: kind === 'today' ? dateKey(currentDate) : undefined };
     setData(current => {
       if (kind === 'task') return { ...current, task: [...current.task, { ...row, completed: draft.completed, dueDate: draft.dueDate }] };
       if (kind === 'today') return { ...current, today: [...current.today, { ...row, completed: draft.completed }] };
@@ -246,24 +253,27 @@ export default function App() {
     });
   }
   function remove(kind: Kind, id: string) {
-    setData(current => ({ ...current, [kind]: current[kind].filter(row => row.id !== id) }));
+    setData(current => kind === 'task' ? { ...current, task: current.task.filter(row => row.id !== id), today: current.today.map(row => row.taskId === id ? { ...row, taskId: undefined } : row), upcoming: current.upcoming.map(row => row.taskId === id ? { ...row, taskId: undefined } : row) } : { ...current, [kind]: current[kind].filter(row => row.id !== id) });
+    if (kind === 'task' && activeTask === id) setActiveTask(null);
   }
   function grid(kind: Kind) {
-    return <RecordGrid key={kind} kind={kind} rows={data[kind]} onAdd={draft => add(kind, draft)} onPatch={(id, change) => patch(kind, id, change)} onDelete={id => remove(kind, id)}/>;
+    return <RecordGrid key={kind} kind={kind} rows={data[kind].filter(row => !activeTask || (kind === 'task' ? row.id === activeTask : row.taskId === activeTask))} tasks={data.task} activeTask={activeTask} onAdd={draft => add(kind, draft)} onPatch={(id, change) => patch(kind, id, change)} onDelete={id => remove(kind, id)}/>;
   }
+  function calendar(compact = false) { return <Calendar compact={compact} records={data} memos={data.memos} onAdd={(date, content) => setData(current => ({ ...current, memos: [...current.memos, { id: newId(), date, content }] }))} onEdit={(id, content) => setData(current => ({ ...current, memos: current.memos.map(memo => memo.id === id ? { ...memo, content } : memo) }))} onDelete={id => setData(current => ({ ...current, memos: current.memos.filter(memo => memo.id !== id) }))}/>; }
   const todayLabel = `${currentDate.getFullYear()}년 ${currentDate.getMonth() + 1}월 ${currentDate.getDate()}일`;
   const weekdayLabel = new Intl.DateTimeFormat('ko-KR', { weekday: 'long' }).format(currentDate);
   return <div className="app-shell">
     <header className="topbar">
       <button className="menu-toggle" aria-label={menuOpen ? '메뉴 닫기' : '메뉴 열기'} aria-expanded={menuOpen} aria-controls="side-menu" onClick={() => setMenuOpen(open => !open)}>{menuOpen ? '×' : '☰'}</button>
-      <button className="brand" onClick={() => { setPage('기록일지'); setMenuOpen(false); }}><span className="brand-symbol">◩</span>Tempo</button>
-      <span className="topbar-divider"/><span className="page-label">{page}</span>
+      <button className="brand" onClick={() => { setPage('기록일지'); setActiveTask(null); setMenuOpen(false); }}><span className="brand-symbol">◩</span>Tempo</button>
+      <span className="topbar-divider"/><span className="page-label">{page}</span><div className="account-menu" onKeyDown={e => { if(e.key === "Escape") setAccountOpen(false); }}><button className="account-icon" aria-label="사용자 메뉴" aria-expanded={accountOpen} onClick={() => setAccountOpen(v => !v)}><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="8" r="3.5"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></button>{accountOpen && <><button className="account-backdrop" aria-label="사용자 메뉴 닫기" onClick={() => setAccountOpen(false)}/><nav className="account-dropdown"><strong>{data.profile?.name || "내 계정"}</strong><small>로컬 워크스페이스</small>{(["개인정보", "설정", "로그인"] as Page[]).map(item => <button key={item} onClick={() => { setPage(item); setAccountOpen(false); setMenuOpen(false); }}>{item}</button>)}</nav></>}</div>
     </header>
-    {menuOpen && <><button className="menu-backdrop" aria-label="메뉴 닫기" onClick={() => setMenuOpen(false)}/><aside id="side-menu" className="sidebar" aria-label="메인 메뉴"><div className="sidebar-heading"><strong>Tempo</strong><button className="menu-toggle" aria-label="메뉴 닫기" onClick={() => setMenuOpen(false)}>×</button></div><nav>{PAGES.map((item, index) => <button key={item} className={'nav-link ' + (page === item ? 'active' : '')} aria-current={page === item ? 'page' : undefined} onClick={() => { setPage(item); setMenuOpen(false); }}><span aria-hidden="true">{['▦', '▣', '⚙'][index]}</span>{item}</button>)}</nav></aside></>}
+    {menuOpen && <><button className="menu-backdrop" aria-label="메뉴 닫기" onClick={() => setMenuOpen(false)}/><aside id="side-menu" className="sidebar" aria-label="메인 메뉴"><div className="sidebar-heading"><strong>Tempo</strong><button className="menu-toggle" aria-label="메뉴 닫기" onClick={() => setMenuOpen(false)}>×</button></div>{calendar(true)}<nav>{PAGES.map((item, index) => <button key={item} className={'nav-link ' + (page === item ? 'active' : '')} aria-current={page === item ? 'page' : undefined} onClick={() => { setPage(item); setActiveTask(null); setMenuOpen(false); }}><span aria-hidden="true">{['▦', '▣', '⚙'][index]}</span>{item}</button>)}</nav><section className="sidebar-tasks"><header><strong>Task</strong><button className="button secondary" aria-label="Task 추가" onClick={() => setAddingTask(v => !v)}>＋</button></header>{addingTask && <form onSubmit={e => { e.preventDefault(); if (!taskName.trim()) return; add("task", { ...EMPTY_DRAFT, content: taskName.trim() }); setTaskName(""); setAddingTask(false); setActiveTask(null); setPage("기록일지"); setTab("Task"); setMenuOpen(false); }}><input autoFocus aria-label="Task 이름" value={taskName} onChange={e => setTaskName(e.target.value)} placeholder="Task 이름"/><button className="button primary" type="submit">추가</button></form>}{data.task.map(task => <button key={task.id} className={"side-task " + (activeTask === task.id ? "active" : "")} onClick={() => { setActiveTask(task.id); setPage("기록일지"); setTab("전체"); setMenuOpen(false); }}>{task.completed ? "✓" : "○"} {task.content || "제목 없음"}</button>)}{!data.task.length && <small>등록된 Task가 없습니다.</small>}</section></aside></>}
     <main className="main-content">
       <div className="date-heading"><time className="current-date" dateTime={dateKey(currentDate)}><span>{todayLabel}</span><span className="current-weekday">{weekdayLabel}</span></time></div>
       <div className="page-heading"><h1>{page}</h1>{storageError && <span className="storage-warning" role="status">브라우저 저장 실패 · 현재 화면에만 유지됩니다.</span>}</div>
       {page === '기록일지' && <>
+        {activeTask && <div className="task-filter"><strong>{data.task.find(t => t.id === activeTask)?.content}</strong><span>Today {data.today.filter(t => t.taskId === activeTask && t.completed).length}/{data.today.filter(t => t.taskId === activeTask).length} 완료</span><button className="button secondary" onClick={() => setActiveTask(null)}>전체 업무 보기</button></div>}
         <nav className="tabs" aria-label="기록일지 탭">{TABS.map(item => <button key={item} aria-pressed={tab === item} className={tab === item ? 'active' : ''} onClick={() => setTab(item)}>{item}</button>)}</nav>
         <div className={'record-layout ' + (tab === '전체' ? 'overview' : 'single')}>
           {(tab === '전체' || tab === 'Task') && grid('task')}
@@ -271,7 +281,9 @@ export default function App() {
           {(tab === '전체' || tab === 'Upcoming') && grid('upcoming')}
         </div>
       </>}
-      {page === '캘린더' && <Calendar memos={data.memos} onAdd={(date, content) => setData(current => ({ ...current, memos: [...current.memos, { id: newId(), date, content }] }))} onEdit={(id, content) => setData(current => ({ ...current, memos: current.memos.map(memo => memo.id === id ? { ...memo, content } : memo) }))} onDelete={id => setData(current => ({ ...current, memos: current.memos.filter(memo => memo.id !== id) }))}/>}
+      {page === '캘린더' && calendar()}
+      {page === '개인정보' && <section className="record-panel settings-panel"><header className="panel-heading"><h2>개인정보</h2></header><div className="settings-body"><p>현재 브라우저에만 저장되는 프로필입니다. 인증된 계정이 아닙니다.</p><label htmlFor="profile-name">이름</label><input id="profile-name" value={data.profile?.name || ''} onChange={e => setData(current => ({ ...current, profile: { name: e.target.value, email: current.profile?.email || '' } }))}/><label htmlFor="profile-email">이메일</label><input id="profile-email" type="email" value={data.profile?.email || ''} onChange={e => setData(current => ({ ...current, profile: { name: current.profile?.name || '', email: e.target.value } }))}/></div></section>}
+      {page === '로그인' && <section className="record-panel settings-panel"><header className="panel-heading"><h2>로그인</h2></header><div className="settings-body"><p>서버 인증 연동 전 화면입니다. 실제 로그인은 Spring Boot 인증 API 구현 후 활성화됩니다.</p><label htmlFor="login-email">이메일</label><input id="login-email" type="email" disabled placeholder="이메일"/><label htmlFor="login-password">비밀번호</label><input id="login-password" type="password" disabled placeholder="비밀번호"/><button className="button primary" disabled>로그인</button></div></section>}
       {page === '설정' && <section className="record-panel settings-panel"><header className="panel-heading"><h2>화면 설정</h2></header><div className="settings-body"><label htmlFor="default-tab">기록일지 시작 탭</label><select id="default-tab" value={data.defaultTab} onChange={e => { const next = e.target.value as Tab; setData(current => ({ ...current, defaultTab: next })); setTab(next); }}>{TABS.map(item => <option key={item}>{item}</option>)}</select><p>기록일지의 기본 탭을 변경합니다. 모든 기록은 현재 브라우저에 저장되며 아직 다른 기기와 동기화되지 않습니다.</p></div></section>}
     </main>
   </div>;
