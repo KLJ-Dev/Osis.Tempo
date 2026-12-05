@@ -4,7 +4,7 @@
   -webkit-font-smoothing: antialiased; font-size: 14px;
 }
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; }
+body { margin: 0; min-width: 0; }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .45; }
@@ -60,18 +60,13 @@ h1 { font-size: 25px; font-weight: 750; letter-spacing: -.7px; margin: 0; color:
 .record-layout .panel-heading { background: #e7e9ed; border-bottom-color: #cbd0d7; }
 .record-layout .panel-heading h2 { color: #303640; }
 .record-layout .record-table td { border-bottom-color: #e4e7eb; border-right-color: #e4e7eb; }
-.table-scroll { width: 100%; flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: #b3c5dc #f3f6fb; }
-.record-table { width: 100%; min-width: 520px; border-collapse: collapse; table-layout: fixed; }
-.panel-today .record-table { min-width: 400px; }
-.panel-upcoming .record-table { min-width: 470px; }
+.table-scroll { width: 100%; min-width: 0; flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #b3c5dc #f3f6fb; }
+.record-table { width: 100%; min-width: 0; border-collapse: collapse; table-layout: fixed; }
 .col-completed { width: 49px; }
 .col-priority { width: 64px; }
 .col-dueDate { width: 130px; }
 .col-note { width: 24%; }
 .col-delete { width: 38px; }
-.record-table.editing { min-width: 558px; }
-.panel-today .record-table.editing { min-width: 438px; }
-.panel-upcoming .record-table.editing { min-width: 508px; }
 .record-table .delete-cell { position: sticky; right: 0; text-align: center; background: #fff; box-shadow: -1px 0 #e6edf5; }
 .record-table th.delete-cell { background: #f1f5fa; z-index: 3; }
 .record-table .selected-row .delete-cell { background: #edf5ff; }
@@ -136,14 +131,10 @@ h1 { font-size: 25px; font-weight: 750; letter-spacing: -.7px; margin: 0; color:
 .empty-hint, .settings-body p { color: #788da4; font-size: 12px; line-height: 1.7; margin: 0; }
 .settings-panel { max-width: 580px; }
 .settings-body select { width: 180px; border: 1px solid #dbe5f1; border-radius: 6px; background: white; padding: 9px; }
-@media (min-width: 701px) and (max-width: 1200px) {
+@media (min-width: 1001px) and (max-width: 1200px) {
   .record-layout.overview { gap: 12px; }
   .record-layout.overview .panel-heading { padding: 12px 10px; }
   .record-layout.overview .panel-heading > div { gap: 6px; }
-  .record-layout.overview .panel-task .record-table { min-width: 365px; }
-  .record-layout.overview .panel-task .record-table.editing { min-width: 403px; }
-  .record-layout.overview .panel-today .record-table { min-width: 300px; }
-  .record-layout.overview .panel-today .record-table.editing { min-width: 338px; }
   .record-layout.overview .panel-task .col-completed { width: 40px; }
   .record-layout.overview .panel-task .col-priority { width: 54px; }
   .record-layout.overview .panel-task .col-dueDate { width: 110px; }
@@ -151,7 +142,7 @@ h1 { font-size: 25px; font-weight: 750; letter-spacing: -.7px; margin: 0; color:
   .record-layout.overview .panel-task .record-table th button { padding-inline: 4px; }
   .record-layout.overview .panel-task .record-table td { padding-inline: 3px; }
 }
-@media (max-width: 700px) {
+@media (max-width: 1000px) {
   .record-layout.overview { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 600px) {
@@ -171,6 +162,17 @@ h1 { font-size: 25px; font-weight: 750; letter-spacing: -.7px; margin: 0; color:
   .tabs button { font-size: 12px; padding: 9px 5px; }
   .panel-heading { padding: 12px 10px; min-height: 55px; }
   .panel-heading h2 { font-size: 16px; }
+  .col-completed { width: 11%; }
+  .col-priority { width: 15%; }
+  .col-dueDate { width: 33%; }
+  .col-note { width: 18%; }
+  .col-delete { width: 10%; }
+  .record-table th button { padding: 8px 2px; white-space: normal; overflow-wrap: anywhere; }
+  .record-table td { padding-inline: 2px; }
+  .record-table td input:not([type=checkbox]), .record-table td select { padding-inline: 1px; }
+  .row-delete { width: min(24px, 100%); }
+  .topbar .page-label { min-width: 0; overflow-wrap: anywhere; }
+  .current-date { flex-wrap: wrap; white-space: normal; }
   .panel-heading > div { gap: 6px; }
   .button { padding: 7px 9px; }
   .record-layout.overview .record-panel { height: 340px; }
